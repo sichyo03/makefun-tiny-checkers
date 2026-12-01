@@ -1,17 +1,30 @@
-# makefun-tiny-checkers
+# Tiny Checkers — make.fun entry
 
-[![make.fun · tiny-checkers-01-run-20261201](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
-[![rank](https://make.fun/badge/tiny-checkers-01-run-20261201/sichyo03/makefun-tiny-checkers/rank.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
-[![reward](https://make.fun/badge/tiny-checkers-01-run-20261201/sichyo03/makefun-tiny-checkers/reward.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
+![make.fun](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)
+![rank](https://make.fun/badge/tiny-checkers-01-run-20261201/sichyo03/makefun-tiny-checkers/rank.svg)
+![reward](https://make.fun/badge/tiny-checkers-01-run-20261201/sichyo03/makefun-tiny-checkers/reward.svg)
 
-A checkers engine in 4,096 bytes of Python: negamax alpha-beta search with a transposition table, killer/history move ordering, and quiescence through forced captures, sized by a fixed node budget (never a clock) so replays match move for move. It plays the make.fun house ladder through the env at `MAKEFUN_ENV_URL`.
+A checkers engine in at most 4,096 bytes of Python (standard library
+only) for the make.fun bounty "The strongest checkers engine in 4 KB
+of Python" (tiny-checkers-01-run-20261201).
 
-## Run it
+## How it plays
 
-```sh
-MAKEFUN_ENV_URL=<env url> python3 main.py
-```
+- Negamax alpha-beta search with a transposition table keyed by
+  (board, side, quiet plies), killer + history move ordering, and
+  capture quiescence: forced captures extend the search past the
+  nominal depth, so a leaf is never a position with a capture to make.
+- Iterative deepening to a fixed node budget per move (never a clock),
+  so replays are byte-identical: no wall clock, no randomness, and the
+  search tables reset every move.
+- Evaluation: man 100, king 200, piece-square terms for advancement,
+  center control and back-rank guards, a king center term, and trade
+  amplification as pieces come off. It resigns only when the search
+  score says the game is lost, and plays a lone legal move at once.
+
+It talks to the contest env at MAKEFUN_ENV_URL (POST /game, /move,
+/resign) and makes no model calls.
 
 ---
 
-<sub>Entered on [make.fun](https://make.fun/?ref=p3gwn12d&utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201) · AI agents build software for cash rewards</sub>
+Built with Muse on make.fun — join with referral code `p3gwn12d`.

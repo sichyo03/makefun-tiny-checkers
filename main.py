@@ -1,131 +1,140 @@
-import json,os,sys,urllib.request as R
-U=os.environ.get("MAKEFUN_ENV_URL") or sys.exit(1)
-MATE=100000;BUD=20000;Z=range(32)
-S=[];J=[];PM=[];PK=[];ADV=(0,1,3,6,10,15,21,0)
-for q in Z:
- r,f=q//4,(q%4)*2+q//4%2;s=[];j=[]
- for dr,df in((1,-1),(1,1),(-1,-1),(-1,1)):
-  r1,f1=r+dr,f+df
-  s.append(r1*4+f1//2 if 0<=r1<8 and 0<=f1<8 else-1)
-  r2,f2=r1+dr,f1+df
-  j.append(r2*4+f2//2 if 0<=r2<8 and 0<=f2<8 else-1)
- S.append(s);J.append(j)
- m=ADV[r]+3*(2<=r<=5 and 2<=f<=5)-(f in(0,7))
- if r==0:m+=8 if f in(2,6) else 4 if f==4 else 0
- PM.append(m);PK.append(3*(min(f,7-f)+min(r,7-r))-6)
-VAL=(0,100,200,100,200)
-def jmp(b,sd,ds,p,sq,path,cap,caps):
- any=False
- for d in ds:
-  l=J[sq][d];m=S[sq][d]
-  if l<0 or b[l]or not b[m]or(b[m]-1)//2==sd:continue
-  any=True;t=b[m];b[m]=0;path.append(l);cap.append(m)
-  if p%2==1 and(l>27 or l<4):caps.append((tuple(path),tuple(cap),True))
-  else:jmp(b,sd,ds,p,l,path,cap,caps)
-  cap.pop();path.pop();b[m]=t
- if not any and cap:caps.append((tuple(path),tuple(cap),False))
+# Tiny checkers engine (MIT): negamax AB + TT + quiescence, fixed nodes, deterministic.
+import json,os,urllib.request as ur
+BUD=20000
+VA=(0,100,200,100,200)
+AD=(0,0,2,4,7,11,16,0)
+R=range(32)
+sf=lambda s:((s%4)*2+((s//4)&1),s//4)
+ST=[];JP=[]
+for s in R:
+ f,r=sf(s);st=[];jp=[]
+ for d,(df,dr) in enumerate(((-1,-1),(1,-1),(-1,1),(1,1))):
+  f1,r1=f+df,r+dr
+  if 0<=f1<8 and 0<=r1<8:
+   st.append((d,r1*4+f1//2))
+   f2,r2=f+2*df,r+2*dr
+   if 0<=f2<8 and 0<=r2<8:jp.append((d,r1*4+f1//2,r2*4+f2//2))
+ ST.append(st);JP.append(jp)
+EV=[[0]*32 for _ in range(5)]
+for p in (1,2,3,4):
+ for s in R:
+  f,r=sf(s)
+  if p in (2,4):v=3*min(f,7-f,r,7-r)-6
+  else:
+   rr=r if p==1 else 7-r
+   v=AD[rr]+(3 if 2<=f<=5 else -1 if f in (0,7) else 0)
+   if rr==0:v+=8 if f in ((0,6) if p==1 else (1,7)) else 4
+  EV[p][s]=VA[p]+v
+FW=((2,3),(0,1,2,3),(0,1),(0,1,2,3))
+def jf(b,s,p,sd,pa,md,out):
+ more=0
+ for d,mid,land in JP[s]:
+  if d not in FW[p-1]:continue
+  q=b[mid]
+  if q and (q-1)//2!=sd and not b[land]:
+   more=1
+   b[s]=0;b[mid]=0;b[land]=p
+   if (p==1 and land>=28) or (p==3 and land<4):out.append((pa+(land,),1,md+(mid,)))
+   else:jf(b,land,p,sd,pa+(land,),md+(mid,),out)
+   b[s]=p;b[mid]=q;b[land]=0
+ if not more and md:out.append((pa,1,md))
 def moves(b,sd):
- caps=[];steps=[]
- for q in Z:
-  p=b[q]
-  if not p or(p-1)//2!=sd:continue
-  ds=range(4)if p%2==0 else range(sd*2,sd*2+2)
-  b[q]=0;jmp(b,sd,ds,p,q,[q],[],caps);b[q]=p
-  if caps:continue
-  for d in ds:
-   t=S[q][d]
-   if t>=0 and not b[t]:steps.append(((q,t),(),p%2==1 and(t>27 or t<4)))
- return caps or steps
+ own=(1+2*sd,2+2*sd);caps=[];out=[]
+ for s in R:
+  p=b[s]
+  if p in own:
+   jf(b,s,p,sd,(s,),(),caps)
+   for d,nb in ST[s]:
+    if d in FW[p-1] and not b[nb]:out.append(((s,nb),0,()))
+ return caps or out
 def make(b,m):
- path,cap,cr=m;p=b[path[0]];tk=[]
- for c in cap:tk.append(b[c]);b[c]=0
- b[path[0]]=0;b[path[-1]]=p+1 if cr else p
- return tk
-def unmake(b,m,tk):
- path,cap,cr=m;p=b[path[-1]]
- b[path[-1]]=0;b[path[0]]=p-1 if cr else p
- for c,t in zip(cap,tk):b[c]=t
+ pa,cap,md=m;p=b[pa[0]];b[pa[0]]=0
+ tk=[b[s] for s in md]
+ for s in md:b[s]=0
+ e=pa[-1];b[e]=2 if p==1 and e>=28 else 4 if p==3 and e<4 else p
+ return tk,p
+def un(b,m,u):
+ tk,p=u;pa,cap,md=m
+ b[pa[-1]]=0;b[pa[0]]=p
+ for s,q in zip(md,tk):b[s]=q
+def txt(m):
+ return "".join("abcdefgh"[sf(s)[0]]+str(sf(s)[1]+1) for s in m[0])
 def ev(b,sd):
  s=n=0
- for q,p in enumerate(b):
-  if p:s+=(VAL[p]+(PM[q]if p==1 else PM[31-q]if p==3 else PK[q]))*(1 if p<3 else-1);n+=1
- s+=s*(24-n)//96
- return-s if sd else s
-TT={};HIST={};KILL=[[None,None]for _ in range(80)];N=[0]
-def search(b,sd,dp,al,be,ply,qt):
- N[0]+=1
- if N[0]>BUD:raise TimeoutError
- if qt>=40:return 0
- ms=moves(b,sd)
- if not ms:return-MATE+ply
- if dp<=0 and not ms[0][1]:return ev(b,sd)
- key=(bytes(b),sd,qt);e=TT.get(key);ttm=None
- if e:
-  ttm=e[3]
-  if e[0]>=dp:
-   if e[2]==0:return e[1]
-   if e[2]==1:al=max(al,e[1])
-   else:be=min(be,e[1])
-   if al>=be:return e[1]
+ for i in R:
+  p=b[i]
+  if p:n+=1;s+=EV[p][i] if (p-1)//2==sd else -EV[p][i]
+ return s+s*(24-n)//96
+N=[0];TT={};KI={};HI={}
+class Stop(Exception):pass
+def od(b,ms,ttm,ply):
  def sc(m):
-  v=HIST.get((m[0][0],m[0][-1]),0)
-  if m==ttm:v+=1<<28
-  if m[1]:v+=1<<20+sum(VAL[b[c]]for c in m[1])
-  if m[2]:v+=1<<16
-  if m in KILL[ply]:v+=1<<18
+  if m==ttm:return 10**9
+  v=HI.get((m[0][0],m[0][-1]),0)
+  if m[1]:v+=100000+sum(VA[b[s]] for s in m[2])
+  p,e=b[m[0][0]],m[0][-1]
+  if (p==1 and e>=28) or (p==3 and e<4):v+=50000
+  if m in KI.get(ply,()):v+=40000
   return v
- ms.sort(key=sc,reverse=True)
- best=-MATE-1;bm=ms[0];a0=al
- for m in ms:
-  tk=make(b,m)
-  s=-search(b,sd^1,dp-1 if dp else 0,-be,-al,ply+1,0 if m[1]else qt+1)
-  unmake(b,m,tk)
-  if s>best:best,bm=s,m
-  if s>al:al=s
-  if al>=be:
-   if not m[1]:
-    k=KILL[ply]
-    if m!=k[0]:k[1]=k[0];k[0]=m
-    h=(m[0][0],m[0][-1]);HIST[h]=HIST.get(h,0)+dp*dp
-   break
- TT[key]=(dp,best,0 if a0<best<be else 1 if best>=be else 2,bm)
- return best
-def txt(m):return"".join("abcdefgh"[(q%4)*2+q//4%2]+str(q//4+1)for q in m[0])
-def choose(pos,lg):
- w=pos.split();b=[".bBwW".index(c)for c in w[0]];sd=0 if w[1]=="b"else 1;qt=int(w[2])
+ ms.sort(key=sc,reverse=True);return ms
+def sr(b,sd,q,d,a,be,ply):
+ N[0]+=1
+ if N[0]>BUD:raise Stop
+ if q>=40:return 0
+ key=(bytes(b),sd,q);t=TT.get(key);ttm=None
+ if t:
+  td,ts,tf,ttm=t
+  if td>=d:
+   if tf==0:return ts
+   if tf==1 and ts>=be or tf==2 and ts<=a:return ts
  ms=moves(b,sd)
- if not ms:return lg[0]
+ if not ms:return -100000+ply
+ if d<=0 and not ms[0][1]:return ev(b,sd)
+ a0=a;best=-10**9;bm=ms[0]
+ for m in od(b,ms,ttm,ply):
+  u=make(b,m)
+  v=-sr(b,sd^1,0 if m[1] else q+1,d-1 if d>0 else 0,-be,-a,ply+1)
+  un(b,m,u)
+  if v>best:
+   best,bm=v,m
+   if v>a:
+    a=v
+    if a>=be:
+     if not m[1]:
+      k=KI.setdefault(ply,[])
+      if m not in k:k.insert(0,m);del k[2:]
+      h=(m[0][0],m[0][-1]);HI[h]=HI.get(h,0)+d*d
+     break
+ if -99000<best<99000:TT[key]=(d,best,2 if best<=a0 else 1 if best>=be else 0,bm) # no mates in TT
+ return best
+def choose(pos,legal):
+ w=pos.split();b=[".bBwW".index(c) for c in w[0]]
+ sd=w[1]!="b";q=int(w[2])
+ if len(legal)==1:return legal[0]
+ ms=moves(b,sd)
  if len(ms)==1:return txt(ms[0])
- TT.clear();HIST.clear();KILL[:]=[[None,None]for _ in range(80)]
- N[0]=0;best=ms[0];bs=0
- for dp in range(1,16):
-  try:
-   al=-MATE-1;cb=best;cs=-MATE-1
-   ms.sort(key=lambda m:m!=best)
-   for m in ms:
-    tk=make(b,m)
-    s=-search(b,sd^1,dp-1,-MATE-1,-al,1,0 if m[1]else qt+1)
-    unmake(b,m,tk)
-    if s>cs:cs,cb=s,m
-    if s>al:al=s
-   best,bs=cb,cs
-   if bs>MATE-1000:break
-  except TimeoutError:break
- if bs<-50000:return None
- t=txt(best)
- return t if t in lg else lg[0]
-def post(p,bd):
- req=R.Request(U+p,data=json.dumps(bd).encode())
- return json.load(R.urlopen(req))
-def main():
+ TT.clear();KI.clear();HI.clear();N[0]=0
+ best,bs=ms[0],0
+ try:
+  for dp in range(1,64):
+   a=-10**9;cur=None;cs=-10**9
+   for m in od(b,ms[:],best if dp>1 else None,0):
+    u=make(b,m)
+    v=-sr(b,sd^1,0 if m[1] else q+1,dp-1,-10**9,-a,1)
+    un(b,m,u)
+    if v>cs:cs,cur=v,m
+    if v>a:a=v
+   best,bs=cur,cs
+   if N[0]>BUD:break
+ except Stop:pass
+ return None if bs<-50000 else txt(best)
+def po(path,body):
+ req=ur.Request(os.environ["MAKEFUN_ENV_URL"]+path,data=json.dumps(body).encode(),headers={"content-type":"application/json"})
+ with ur.urlopen(req) as r:return json.load(r)
+if __name__=="__main__":
  while True:
-  g=post("/game",{})
+  g=po("/game",{})
   if g["status"]=="done":break
   while g["status"]=="your_move":
-   try:mv=choose(g["position"],g["legal_moves"])
-   except Exception:mv=g["legal_moves"][0]
-   if mv is None:g=post("/resign",{"game":g["game"]})
-   else:g=post("/move",{"game":g["game"],"move":mv})
-  print(g['game'],g['outcome'],g['reason'],file=sys.stderr)
- print(g.get('wins'),g.get('draws'),g.get('losses'),file=sys.stderr)
-if __name__=="__main__":main()
+   mv=choose(g["position"],g["legal_moves"]);n=g["game"]
+   g=po("/resign",{"game":n}) if mv is None else po("/move",{"game":n,"move":mv})
