@@ -1,5 +1,5 @@
 import json,os,urllib.request as ur
-BUD=20000;I=10**9
+BUD=24000;I=10**9
 VA=(0,100,200,100,200)
 AD=(0,0,2,4,7,11,16,0)
 R=range(32);Q=R[:4]
@@ -26,7 +26,7 @@ for p in R[1:5]:
    rr=r if p==1 else 7-r
    v=AD[rr]+(3 if 2<=f<=5 else -1 if f%7==0 else 0)
    if rr==0:v+=8 if f%6==(p-1)//2 else 4
-  EV[p][s]=VA[p]+v
+  EV[p][s]=(VA[p]+v)*(1-2*(p>2))
 def jf(b,s,p,pa,md,out):
  more=0
  for mid,land in JPM[s][p-1]:
@@ -71,7 +71,8 @@ def ev(b,sd):
  s=n=0
  for i in R:
   p=b[i]
-  if p:n+=1;e=EV[p][i];s+=e if(p>2)==sd else-e
+  if p:n+=1;s+=EV[p][i]
+ if sd:s=-s
  return s+s*(24-n)//96
 N=[0];TT={};KI={};HI={}
 class Stop(Exception):pass
@@ -79,10 +80,10 @@ def od(b,ms,ttm,pl):
  kk=KI.get(pl,());hg=HI.get
  def sc(m):
   if m==ttm:return I
-  x,e=m[0][0],m[0][-1];p=b[x];v=hg((x,e),0)
+  x,e=m[0][0],m[0][-1];p=b[x];h=x*32+e;v=hg(h,0)
   if m[1]:v+=100000+sum(VA[b[s]]for s in m[2])
   if p%2 and e%28<4:v+=50000
-  if m in kk:v+=40000
+  if h in kk:v+=40000
   return v
  ms.sort(key=sc,reverse=1);return ms
 def sr(b,sd,q,d,a,be,pl):
@@ -111,9 +112,9 @@ def sr(b,sd,q,d,a,be,pl):
     a=v
     if a>=be:
      if not m[1]:
-      k=KI.setdefault(pl,[])
-      if m not in k:k.insert(0,m);del k[2:]
-      h=(x,e);HI[h]=HI.get(h,0)+d*d
+      k=KI.setdefault(pl,[]);h=x*32+e
+      if h not in k:k.insert(0,h);del k[2:]
+      HI[h]=HI.get(h,0)+d*d
      break
  if -99000<bt<99000:TT[key]=(d,bt,2 if bt<=a0 else 1 if bt>=be else 0,bm)
  return bt
