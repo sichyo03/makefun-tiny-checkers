@@ -1,5 +1,5 @@
-import json,os,urllib.request as ur
-BUD=24000;I=10**9
+import gc,json,os,urllib.request as ur
+BUD=24000;I=10**9;gc.disable()
 VA=(0,100,200,100,200)
 AD=(0,0,2,4,7,11,16,0)
 R=range(32);Q=R[:4]
@@ -73,7 +73,7 @@ def ev(b,sd):
   p=b[i]
   if p:n+=1;s+=EV[p][i]
  if sd:s=-s
- return s+s*(24-n)//96
+ return s*(120-n)//96
 N=[0];TT={};KI={};HI={}
 class Stop(Exception):pass
 def od(b,ms,ttm,pl):
@@ -96,9 +96,9 @@ def sr(b,sd,q,d,a,be,pl):
   if td>=d:
    if tf==0:return ts
    if tf==1 and ts>=be or tf==2 and ts<=a:return ts
- ms=moves(b,sd,d<=0)
+ ms=moves(b,sd,d<1)
  if not ms:return-100000+pl
- if d<=0 and not ms[0][1]:return ev(b,sd)
+ if d<1 and not ms[0][1]:return ev(b,sd)
  a0=a;bt=-I;bm=ms[0];nd=d-(d>0);nq=q+1
  for m in(od(b,ms,ttm,pl) if len(ms)>1 else ms):
   if m[1]:
@@ -116,7 +116,7 @@ def sr(b,sd,q,d,a,be,pl):
       if h not in k:k.insert(0,h);del k[2:]
       HI[h]=HI.get(h,0)+d*d
      break
- if -99000<bt<99000:TT[key]=(d,bt,2 if bt<=a0 else 1 if bt>=be else 0,bm)
+ if -99000<bt<99000:TT[key]=(d,bt,2 if bt<=a0 else(bt>=be),bm)
  return bt
 def choose(pos,lg):
  w=pos.split();b=list(map(".bBwW".index,w[0]))
@@ -131,7 +131,7 @@ def choose(pos,lg):
    a=-I;cur=None;cs=-I
    for m in od(b,ms[:],(None,bt)[dp>1],0):
     u=make(b,m)
-    v=-sr(b,sd^1,0 if m[1] else q+1,dp-1,-I,-a,1)
+    v=-sr(b,sd^1,(q+1)*(1-m[1]),dp-1,-I,-a,1)
     un(b,m,u)
     if v>cs:cs,cur=v,m
     if v>a:a=v
